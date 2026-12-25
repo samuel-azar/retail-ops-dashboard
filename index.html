@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shift close · Retail operations</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f4ee;color:#17352f;margin:6vw auto;width:min(92%,960px);font:16px system-ui}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{font:normal clamp(42px,7vw,76px) Georgia;margin:22px 0}section{background:#123f37;color:white;border-radius:18px;padding:30px}b{font-size:30px;display:block;font-variant-numeric:tabular-nums}input{border:1px solid #98aaa1;border-radius:7px;padding:9px;font:inherit;width:84px;background:#fffefa;color:inherit}button{font:inherit;border:1px solid;border-radius:30px;background:transparent;padding:8px 18px;cursor:pointer;color:inherit}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:16px 8px;border-bottom:1px solid #ccd3cc}article{overflow:auto;margin:22px 0}small{letter-spacing:2px}#status{color:#973921;font-weight:600}footer{padding:16px 0}
+</style>
+<header><small>FIELD NOTES / RETAIL</small><button id="reset">Reset sample</button></header>
+<h1>Close the shift</h1><p>Sample kiosk · Cash sales only · USD</p>
+<section aria-live="polite"><div>Sales<b id="sales"></b></div><div>Expected cash<b id="cash"></b></div><div>Cash difference<b id="diff"></b></div></section>
+<article><table><thead><tr><th>Item</th><th>Open</th><th>Sold</th><th>Waste</th><th>Counted</th><th>Variance</th></tr></thead><tbody></tbody></table></article>
+<footer><label>Opening cash $ <input type="number" min="0" step=".01" id="start" required></label><label>Counted cash $ <input type="number" id="end" min="0" step=".01" required></label></footer>
+<p role="status" id="status"></p><p>Variance = counted − expected. Edits stay in this tab until reload.</p>
+<script>
+const rows=[['Coffee',350,60,24,2,34],['Pastry',225,32,20,1,10],['Juice',400,25,8,0,17]];
+const el=id=>document.getElementById(id), money=c=>(c/100).toFixed(2);
+function load(){
+ el('start').value=50;el('end').value=210;
+ document.querySelector('tbody').innerHTML=rows.map(([name,price,...values])=>
+ '<tr><th>'+name+' · $'+money(price)+'</th>'+values.map((v,i)=>'<td><input aria-label="'+name+' '+['opening','sold','waste','counted'][i]+'" type="number" required min="0" max="999999" value="'+v+'"></td>').join('')+'<td></td></tr>').join('');
+ update()
+}
+function update(){
+ let total=0,issues=[],bad=[...document.querySelectorAll('input')].some(i=>!i.validity.valid||i.valueAsNumber>1000000);
+ document.querySelectorAll('tbody tr').forEach((r,i)=>{
+ const [open,sold,waste,count]=[...r.querySelectorAll('input')].map(x=>x.valueAsNumber);
+ const expected=open-sold-waste;bad ||= expected<0;
+ total+=rows[i][1]*sold;
+ r.lastElementChild.textContent=Number.isInteger(expected)&&expected>=0&&Number.isInteger(count)?count-expected:'—';
+ if(count!==expected) issues.push(rows[i][0])
+ });
+ const cash=Math.round(el('start').valueAsNumber*100)+total,delta=Math.round(el('end').valueAsNumber*100)-cash;
+ if(delta)issues.push('cash');
+ ['sales','cash','diff'].forEach((id,i)=>el(id).textContent=bad?'—':'$'+money([total,cash,delta][i]));
+ el('status').textContent=bad?'Check quantities and cash. Sales plus waste cannot exceed opening stock.':issues.length?'Recount '+issues.join(' and ')+'.':'Stock and cash balance.'
+}
+document.addEventListener('input',update);el('reset').onclick=load;load()
+</script></html>
